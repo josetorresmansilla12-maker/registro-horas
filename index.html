@@ -84,7 +84,18 @@
             </div>
           </div>
 
+          <div class="field hidden" id="marcaje-enfermo-banner">
+            <div class="banner banner-enfermo">
+              <span id="marcaje-enfermo-banner-text"></span>
+              <span class="banner-acciones">
+                <button type="button" class="btn-link" id="marcaje-enfermo-cambiar">Cambiar</button>
+                <button type="button" class="btn-link" id="marcaje-enfermo-quitar">Quitar</button>
+              </span>
+            </div>
+          </div>
+
           <div class="field-inline marcaje-quick-actions">
+            <button type="button" class="btn btn-secondary btn-small btn-enfermo" id="marcaje-enfermo-btn">🤒 Enfermo</button>
             <button type="button" class="btn btn-secondary btn-small btn-libre" id="marcaje-ocupar-libre-btn">🌴 Ocupar horas libres</button>
             <button type="button" class="btn btn-secondary btn-small" id="marcaje-marcar-feriado-btn">📅 Marcar como feriado</button>
             <button type="button" class="btn btn-secondary btn-small" id="marcaje-no-convocado-btn">🚫 No me convocaron</button>
@@ -309,11 +320,21 @@
       </section>
 
       <section class="form-section">
+        <div class="list-header">
+          <h2>🤒 Días de enfermedad</h2>
+          <button type="button" class="btn btn-secondary btn-small btn-enfermo" id="arreglo-enfermo-btn">🤒 Marcar enfermo</button>
+        </div>
+        <p class="label-hint">Lleva aquí si te descuentan o no las horas de cada día que estuviste enfermo. Cambia la opción de cada día cuando lo sepas: el saldo se ajusta solo.</p>
+        <p class="enfermo-resumen-lista" id="arreglo-enfermo-resumen"></p>
+        <ul class="libres-lista enfermo-lista" id="arreglo-enfermo-lista"></ul>
+      </section>
+
+      <section class="form-section">
         <h2>Detalle por mes</h2>
         <div class="table-wrap">
           <table class="data-table tabla-arreglo">
             <thead>
-              <tr><th>Mes</th><th>Trabajé</th><th>Contrato</th><th>Libres</th><th>Saldo</th></tr>
+              <tr><th>Mes</th><th>Trabajé</th><th>Contrato</th><th title="Horas libres y días de enfermedad descontados">Desc.</th><th>Saldo</th></tr>
             </thead>
             <tbody id="arreglo-meses-body"></tbody>
           </table>
@@ -637,7 +658,7 @@
           <h2>Detalle por mes</h2>
           <div class="table-wrap">
             <table class="data-table tabla-deben" id="informe-deben-meses">
-              <thead><tr><th>Mes</th><th>Trabajé</th><th>Contrato</th><th>Libres</th><th>Saldo</th></tr></thead>
+              <thead><tr><th>Mes</th><th>Trabajé</th><th>Contrato</th><th title="Horas libres y días de enfermedad descontados">Desc.</th><th>Saldo</th></tr></thead>
               <tbody id="informe-deben-meses-body"></tbody>
             </table>
           </div>
@@ -654,17 +675,28 @@
           </div>
         </section>
 
+        <section class="form-section" id="informe-deben-enfermo-section">
+          <h2>Días de enfermedad</h2>
+          <p class="label-hint">Días no trabajados por enfermedad y si se descuentan de las horas a favor.</p>
+          <div class="table-wrap">
+            <table class="data-table tabla-deben">
+              <thead><tr><th>Fecha</th><th>Parte del día</th><th>Horas</th><th>¿Se descuenta?</th></tr></thead>
+              <tbody id="informe-deben-enfermo-body"></tbody>
+            </table>
+          </div>
+        </section>
+
         <section class="form-section">
           <h2>Detalle día por día</h2>
-          <p class="label-hint">Solo días con horas trabajadas, horas de contrato o días libres, hasta hoy.</p>
+          <p class="label-hint">Solo días con horas trabajadas, horas de contrato, días libres o de enfermedad, hasta hoy. "Desc." son las horas libres o de enfermedad descontadas.</p>
           <div class="table-wrap">
             <table class="data-table tabla-deben" id="informe-deben-dias">
-              <thead><tr><th>Fecha</th><th>Trabajé</th><th>Contrato</th><th>Libre</th><th>Saldo</th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Trabajé</th><th>Contrato</th><th>Desc.</th><th>Saldo</th></tr></thead>
               <tbody id="informe-deben-dias-body"></tbody>
               <tfoot id="informe-deben-dias-foot"></tfoot>
             </table>
           </div>
-          <p class="label-hint">No cuentan como días a trabajar los fines de semana, feriados, días sin convocatoria, licencias ni días libres.</p>
+          <p class="label-hint">No cuentan como días a trabajar los fines de semana, feriados, días sin convocatoria, licencias, días libres ni días de enfermedad.</p>
         </section>
       </div>
 
@@ -888,6 +920,46 @@
     </div>
   </div>
 
+  <!-- ===================== MODAL: DÍA DE ENFERMEDAD ===================== -->
+  <div class="modal-overlay hidden" id="enfermo-modal">
+    <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="enfermo-titulo">
+      <h2 id="enfermo-titulo">🤒 Día de enfermedad</h2>
+      <p class="label-hint">Para los días (o parte del día) que no trabajaste por estar enfermo. Ese día no cuenta como día a trabajar. Anota si tu jefatura te descuenta esas horas de tus horas a favor; si aún no lo sabes, déjalo por confirmar y lo cambias después.</p>
+      <div class="field-row">
+        <div class="field">
+          <label for="enfermo-desde">Desde</label>
+          <input type="date" id="enfermo-desde" />
+        </div>
+        <div class="field">
+          <label for="enfermo-hasta">Hasta</label>
+          <input type="date" id="enfermo-hasta" />
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">¿Qué parte del día?</span>
+        <div class="libre-opciones" id="enfermo-opciones" role="radiogroup" aria-label="Parte del día"></div>
+      </div>
+      <div class="field hidden" id="enfermo-otra-wrap">
+        <label for="enfermo-otra-horas">Horas por día</label>
+        <input type="number" id="enfermo-otra-horas" min="0.25" max="12" step="0.25" inputmode="decimal" placeholder="Ej: 2" />
+      </div>
+      <div class="field">
+        <span class="field-label">¿Te descuentan esas horas de tus horas a favor?</span>
+        <div class="enfermo-cobro" id="enfermo-cobro" role="radiogroup" aria-label="¿Te descuentan esas horas?"></div>
+      </div>
+      <div class="field">
+        <label for="enfermo-motivo">Detalle <span class="label-hint">(opcional)</span></label>
+        <input type="text" id="enfermo-motivo" maxlength="120" placeholder="Ej: gripe, sin licencia" />
+      </div>
+      <div class="libre-resumen" id="enfermo-resumen" aria-live="polite"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="enfermo-guardar">Guardar</button>
+        <button type="button" class="btn btn-secondary" id="enfermo-cancelar">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-small hidden" id="enfermo-quitar">Quitar marca</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== MODAL: HORAS DEL CONTRATO ===================== -->
   <div class="modal-overlay hidden" id="contrato-modal">
     <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="contrato-titulo">
@@ -935,6 +1007,10 @@
         <select id="editor-libre"></select>
         <input type="number" class="hidden" id="editor-libre-horas" min="0.25" max="12" step="0.25" inputmode="decimal" aria-label="Horas libres ocupadas" placeholder="Horas" />
       </div>
+      <div class="banner banner-enfermo hidden" id="editor-enfermo">
+        <span id="editor-enfermo-texto"></span>
+        <button type="button" class="btn-link" id="editor-enfermo-cambiar">Cambiar</button>
+      </div>
       <div class="field">
         <span class="field-label">Actividades</span>
         <div id="editor-actividades"></div>
@@ -977,6 +1053,7 @@
   <script src="js/resumen.js"></script>
   <script src="js/tabs.js"></script>
   <script src="js/diaslibres.js"></script>
+  <script src="js/enfermo.js"></script>
   <script src="js/contrato.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/marcaje.js"></script>

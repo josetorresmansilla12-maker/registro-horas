@@ -73,8 +73,64 @@ function renderArreglo() {
   renderArregloAlcanza();
   renderArregloPlan();
   renderArregloLibres();
+  renderArregloEnfermos();
   renderArregloForm();
 }
+
+// ---- Días de enfermedad: si te descuentan o no cada uno ----
+
+function renderArregloEnfermos() {
+  var ul = rhEl("arreglo-enfermo-lista");
+  rhClear(ul);
+  var lista = rhDiasEnfermoLista().slice().reverse();
+  var t = { descuenta: 0, minDescuenta: 0, no_descuenta: 0, pendiente: 0, minPendiente: 0 };
+  lista.forEach(function (r) {
+    var e = rhEnfermo(r);
+    t[e.cobro]++;
+    if (e.cobro === "descuenta") t.minDescuenta += Number(e.minutos) || 0;
+    if (e.cobro === "pendiente") t.minPendiente += Number(e.minutos) || 0;
+  });
+  rhEl("arreglo-enfermo-resumen").textContent = lista.length
+    ? "Descontados: " + t.descuenta + " (" + rhMinutesToHM(t.minDescuenta) + ") · Sin descuento: " + t.no_descuenta +
+      " · Por confirmar: " + t.pendiente + (t.pendiente ? " (" + rhMinutesToHM(t.minPendiente) + ")" : "")
+    : "";
+  if (!lista.length) {
+    var vacio = document.createElement("li");
+    vacio.className = "label-hint libres-vacio";
+    vacio.textContent = "No tienes días de enfermedad. Usa “🤒 Enfermo” en Marcaje el día que no trabajes por estar enfermo.";
+    ul.appendChild(vacio);
+    return;
+  }
+  lista.forEach(function (r) {
+    var e = rhEnfermo(r);
+    var li = document.createElement("li");
+    li.className = "enfermo-item enfermo-" + e.cobro;
+    var info = document.createElement("span");
+    info.className = "libres-info";
+    var fecha = document.createElement("strong");
+    fecha.textContent = rhDayOfWeekLabel(r.fecha, true) + " " + rhFormatDateDisplay(r.fecha);
+    info.appendChild(fecha);
+    var det = document.createElement("span");
+    det.textContent = rhEnfermoParteTexto(e) + " · " + rhMinutesToHM(e.minutos) + (e.motivo ? " · " + e.motivo : "");
+    info.appendChild(det);
+    li.appendChild(info);
+    var acciones = document.createElement("span");
+    acciones.className = "row-actions";
+    acciones.appendChild(rhEnfermoSelectCobro(r.fecha, e.cobro));
+    var cambiar = document.createElement("button");
+    cambiar.type = "button";
+    cambiar.className = "btn btn-small btn-secondary";
+    cambiar.textContent = "Editar";
+    cambiar.addEventListener("click", function () { rhAbrirEnfermo(r.fecha); });
+    acciones.appendChild(cambiar);
+    li.appendChild(acciones);
+    ul.appendChild(li);
+  });
+}
+
+rhEl("arreglo-enfermo-btn").addEventListener("click", function () {
+  rhAbrirEnfermo(rhTodayISO());
+});
 
 // Fila "concepto ... valor" del resumen tipo boleta.
 function rhArregloCuenta(cont, etiqueta, valor, clase) {
@@ -120,13 +176,21 @@ function renderArregloCalculo() {
   if (b.libresMin > 0) {
     rhArregloCuenta(cuentas, "Horas libres ocupadas (" + rhPlural(b.diasLibres, "día", "días") + ")", "−" + rhMinutesToHM(b.libresMin));
   }
+  if (b.enfermoMin > 0) {
+    rhArregloCuenta(cuentas, "Días de enfermedad descontados (" + b.diasEnfermo + ")", "−" + rhMinutesToHM(b.enfermoMin));
+  }
   rhArregloCuenta(cuentas, favor ? "Saldo a tu favor" : contra ? "Saldo en contra" : "Saldo", favor || contra ? rhMinutesToHM(abs) : "0h 00m",
     "arreglo-cuenta-total " + (favor ? "favor" : contra ? "contra" : ""));
+  if (b.diasPendientes > 0) {
+    var siDescuentan = saldo - b.pendienteMin;
+    rhArregloCuenta(cuentas, "🤒 Por confirmar: " + rhPlural(b.diasPendientes, "día", "días") + " de enfermedad. Si te " +
+      (b.diasPendientes > 1 ? "los" : "lo") + " descuentan, quedarías en", rhConSigno(siDescuentan), "arreglo-cuenta-nota");
+  }
 
   rhEl("arreglo-contrato-linea").textContent = "📄 Contrato: " + rhContratoTextoHoy(config);
   rhEl("arreglo-explica").textContent = "Del " + rhFormatDateDisplay(b.desde) + " al " + rhFormatDateDisplay(b.hasta) +
     ((config.contratoCambios || []).length ? " (contrato: " + rhArregloTextoContrato(config) + ")" : "") +
-    ". Los fines de semana, feriados, días sin convocatoria, licencias y días libres no cuentan como días a trabajar.";
+    ". Los fines de semana, feriados, días sin convocatoria, licencias, días libres y días de enfermedad no cuentan como días a trabajar.";
 
   // Detalle por mes.
   var tbody = rhEl("arreglo-meses-body");
@@ -137,7 +201,7 @@ function renderArregloCalculo() {
     var desde = rhCompareISO(r.start, p.start) < 0 ? p.start : r.start;
     var hasta = rhCompareISO(r.end, p.end) > 0 ? p.end : r.end;
     var bm = rhBalancePeriodo(desde, hasta);
-    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.libresMin === 0) return;
+    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.descuentosMin === 0) return;
     var tr = document.createElement("tr");
     tr.className = "fila-" + rhBalanceTagClass(bm.balanceMin);
     var dm = rhParseISO(mes);
@@ -146,7 +210,7 @@ function renderArregloCalculo() {
       RH_MESES_ABREV[dm.getMonth()] + " " + String(dm.getFullYear()).slice(2),
       rhMinutosCorto(bm.trabajadoMin),
       rhMinutosCorto(bm.esperadoMin),
-      bm.libresMin > 0 ? "−" + rhMinutosCorto(bm.libresMin) : "—",
+      bm.descuentosMin > 0 ? "−" + rhMinutosCorto(bm.descuentosMin) : "—",
       signo + rhMinutosCorto(Math.abs(bm.balanceMin))
     ].forEach(function (t, i) {
       var td = document.createElement("td");
@@ -157,7 +221,8 @@ function renderArregloCalculo() {
     tbody.appendChild(tr);
     filasTexto.push("• " + rhNombreMes(mes, true) + ": " + rhMinutesToHM(bm.trabajadoMin) + " trabajadas / " +
       rhMinutesToHM(bm.esperadoMin) + " según contrato" +
-      (bm.libresMin > 0 ? " / " + rhMinutesToHM(bm.libresMin) + " libres" : "") + " → " + rhConSigno(bm.balanceMin));
+      (bm.libresMin > 0 ? " / " + rhMinutesToHM(bm.libresMin) + " libres" : "") +
+      (bm.enfermoMin > 0 ? " / " + rhMinutesToHM(bm.enfermoMin) + " enfermo" : "") + " → " + rhConSigno(bm.balanceMin));
   });
   if (!tbody.children.length) {
     var vacio = document.createElement("tr");
@@ -192,6 +257,9 @@ function renderArregloCalculo() {
     "Horas según contrato: " + rhMinutesToHM(b.esperadoMin)
   ];
   if (b.libresMin > 0) lineas.push("Horas libres ya ocupadas: " + rhMinutesToHM(b.libresMin) + " (" + rhPlural(b.diasLibres, "día", "días") + ")");
+  if (b.enfermoMin > 0) lineas.push("Días de enfermedad descontados: " + rhMinutesToHM(b.enfermoMin) + " (" + rhPlural(b.diasEnfermo, "día", "días") + ")");
+  if (b.sinDescuentoDias > 0) lineas.push("Días de enfermedad sin descuento: " + b.sinDescuentoDias);
+  if (b.diasPendientes > 0) lineas.push("Días de enfermedad por confirmar: " + b.diasPendientes + " (" + rhMinutesToHM(b.pendienteMin) + ")");
   lineas.push((favor ? "Saldo a mi favor: " : contra ? "Saldo en contra: " : "Saldo: ") + rhMinutesToHM(abs));
   if (favor || contra) lineas.push("= " + rhArregloEnJornadas(abs, norma.completa, "día completo", "días completos"));
   if (filasTexto.length) {
@@ -201,7 +269,7 @@ function renderArregloCalculo() {
   if (f.tarde > 0) {
     lineas.push("", "Horas en jornada de tarde (" + rhFormatBloque(b2) + "): " + rhMinutesToHM(f.tarde) + " en " + rhPlural(f.diasTarde, "día", "días") + ".");
   }
-  lineas.push("", "No se cuentan como días a trabajar los feriados, días sin convocatoria, licencias ni días libres.");
+  lineas.push("", "No se cuentan como días a trabajar los feriados, días sin convocatoria, licencias, días libres ni días de enfermedad.");
   rhEl("arreglo-resumen").value = lineas.join("\n");
 }
 

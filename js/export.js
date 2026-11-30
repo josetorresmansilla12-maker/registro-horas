@@ -101,6 +101,8 @@ function rhBuildInformeRows(start, end) {
     }
     var libre = rhDiaLibre(registro);
     if (libre) nota = nota ? rhDiaLibreTexto(libre) + " · " + nota : rhDiaLibreTexto(libre);
+    var enf = rhEnfermo(registro);
+    if (enf) nota = nota ? rhEnfermoTexto(enf) + " · " + nota : rhEnfermoTexto(enf);
     rows.push([
       rhDayOfWeekLabel(iso, true),
       rhFormatDateDisplay(iso),
@@ -130,17 +132,19 @@ function rhBuildArregloRows(start, end) {
     ["Horas trabajadas", rhMinutesToDecimal(b.trabajadoMin), rhMinutesToHM(b.trabajadoMin)],
     ["Horas según contrato", rhMinutesToDecimal(b.esperadoMin), rhMinutesToHM(b.esperadoMin)],
     ["Horas libres ocupadas (" + b.diasLibres + " días)", rhMinutesToDecimal(b.libresMin), rhMinutesToHM(b.libresMin)],
+    ["Enfermedad descontada (" + b.diasEnfermo + " días)", rhMinutesToDecimal(b.enfermoMin), rhMinutesToHM(b.enfermoMin)],
+    ["Enfermedad por confirmar (" + b.diasPendientes + " días)", rhMinutesToDecimal(b.pendienteMin), rhMinutesToHM(b.pendienteMin)],
     [b.balanceMin >= 0 ? "Saldo a mi favor" : "Saldo en contra", rhMinutesToDecimal(abs), rhMinutesToHM(abs)],
     ["Equivale a", rhArregloEnJornadas(abs, norma.completa, "día completo", "días completos")],
     [],
-    ["Mes", "Horas trabajadas", "Horas según contrato", "Horas libres", "Saldo (horas)", "Saldo"]
+    ["Mes", "Horas trabajadas", "Horas según contrato", "Descuentos (libres y enfermedad)", "Saldo (horas)", "Saldo"]
   ];
   rhMesesEnRango(start, end).forEach(function (mes) {
     var r = rhMonthRange(mes);
     var bm = rhBalancePeriodo(rhCompareISO(r.start, start) < 0 ? start : r.start, rhCompareISO(r.end, end) > 0 ? end : r.end);
-    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.libresMin === 0) return;
+    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.descuentosMin === 0) return;
     rows.push([rhNombreMes(mes, true), rhMinutesToDecimal(bm.trabajadoMin), rhMinutesToDecimal(bm.esperadoMin),
-      rhMinutesToDecimal(bm.libresMin), rhMinutesToDecimal(bm.balanceMin), rhConSigno(bm.balanceMin)]);
+      rhMinutesToDecimal(bm.descuentosMin), rhMinutesToDecimal(bm.balanceMin), rhConSigno(bm.balanceMin)]);
   });
   var libres = rhDiasLibresLista(start, end).filter(function (r) { return rhCompareISO(r.fecha, rhTodayISO()) <= 0; });
   if (libres.length) {
@@ -150,7 +154,16 @@ function rhBuildArregloRows(start, end) {
       rows.push([rhFormatDateDisplay(r.fecha), rhDiaLibreNombre(dl), rhMinutesToDecimal(dl.minutos), dl.motivo || ""]);
     });
   }
-  rows.push([], ["No se cuentan como días a trabajar los feriados, los días sin convocatoria, las licencias ni los días libres."]);
+  var enfermos = rhDiasEnfermoLista(start, end).filter(function (r) { return rhCompareISO(r.fecha, rhTodayISO()) <= 0; });
+  if (enfermos.length) {
+    rows.push([], ["Días de enfermedad"], ["Fecha", "Parte del día", "Horas", "¿Se descuenta?"]);
+    enfermos.forEach(function (r) {
+      var e = rhEnfermo(r);
+      rows.push([rhFormatDateDisplay(r.fecha), rhEnfermoParteTexto(e), rhMinutesToDecimal(e.minutos),
+        e.cobro === "descuenta" ? "Sí" : e.cobro === "no_descuenta" ? "No" : "Por confirmar"]);
+    });
+  }
+  rows.push([], ["No se cuentan como días a trabajar los feriados, los días sin convocatoria, las licencias, los días libres ni los días de enfermedad."]);
   return rows;
 }
 

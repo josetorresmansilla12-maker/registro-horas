@@ -112,7 +112,7 @@ function rhPrivadoDias(p, config) {
     var lic = rhLicenciaForDate(iso);
     if (lic && rhLicenciaAjustaMeta(lic)) return;
     var registro = rhGetRegistroByFecha(iso);
-    if (rhRegistroEstadoLabel(registro) || rhDiaLibre(registro)) return;
+    if (rhRegistroEstadoLabel(registro) || rhDiaLibre(registro) || rhEnfermo(registro)) return;
     var umbral = rhPrivado.umbral === "completo" ? completo : rhMetaDiariaMinutos(config, iso);
     var minutos = rhRegistroMinutes(registro);
     if (minutos >= umbral) return;

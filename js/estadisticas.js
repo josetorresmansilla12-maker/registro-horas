@@ -124,7 +124,7 @@ function rhRenderDonut(container, opts) {
 // Dona de balance: la parte azul es lo esperado que sí se cumplió; la verde,
 // lo trabajado de más (te deben); la roja, lo que falta (debes).
 function rhRenderDonaBalance(container, b) {
-  var pedido = b.esperadoMin + (b.libresMin || 0);
+  var pedido = b.esperadoMin + (b.descuentosMin || 0);
   var cumplido = Math.min(b.trabajadoMin, pedido);
   var resto = Math.abs(b.balanceMin);
   var favor = b.balanceMin > 1;
@@ -208,7 +208,7 @@ function rhMomentoPeriodo(p) {
 function rhStatsDesgloseCuota(range) {
   var config = rhLoadConfig();
   var inicio = rhBalanceStartDate();
-  var d = { habiles: 0, antes: 0, sinContrato: 0, feriados: 0, noConvocados: 0, licencias: 0, diasLibres: 0, conMeta: 0, grupos: {} };
+  var d = { habiles: 0, antes: 0, sinContrato: 0, feriados: 0, noConvocados: 0, licencias: 0, diasLibres: 0, diasEnfermo: 0, conMeta: 0, grupos: {} };
   rhDaysBetweenInclusive(range.start, range.end).forEach(function (iso) {
     if (!rhEsDiaLaboral(iso, config)) return;
     d.habiles++;
@@ -227,6 +227,8 @@ function rhStatsDesgloseCuota(range) {
       else d.licencias++;
     } else if (reg && reg.estado === RH_ESTADO_NO_CONTRATADO) {
       d.sinContrato++;
+    } else if (rhEnfermo(reg)) {
+      d.diasEnfermo++;
     } else if (rhDiaLibre(reg)) {
       d.diasLibres++;
     } else {
@@ -250,6 +252,7 @@ function rhStatsTextoCalculo(d, metaMin) {
   if (d.noConvocados) partes.push(rhPlural(d.noConvocados, "no convocado", "no convocados"));
   if (d.licencias) partes.push(rhPlural(d.licencias, "con licencia", "con licencia"));
   if (d.diasLibres) partes.push(rhPlural(d.diasLibres, "día libre", "días libres"));
+  if (d.diasEnfermo) partes.push(rhPlural(d.diasEnfermo, "día enfermo", "días enfermo"));
   var valores = Object.keys(d.grupos).map(Number).sort(function (a, b) { return a - b; });
   var porDia;
   if (valores.length <= 1) {
@@ -452,6 +455,11 @@ function rhStatsRenderRevisar(p) {
         rhActivateTab("licencias");
         window.scrollTo({ top: 0, behavior: "smooth" });
       }));
+    } else if (it.tipo === "enfermo_pendiente") {
+      detalle.textContent = "🤒 Día de enfermedad (" + rhMinutesToHM(it.enfermo.minutos) + "): falta confirmar si te descuentan esas horas. " +
+        "Por ahora no se descuentan.";
+      acciones.appendChild(rhStatsBoton("Sí, me las descuentan", "btn-secondary", function () { rhEnfermoCambiarCobro(it.iso, "descuenta"); }));
+      acciones.appendChild(rhStatsBoton("No me las descuentan", "btn-secondary", function () { rhEnfermoCambiarCobro(it.iso, "no_descuenta"); }));
     } else {
       detalle.textContent = "Día hábil sin registro: cuenta como " + metaDia + " que debes. Si trabajaste, regístralo; si no te convocaron, márcalo.";
       acciones.appendChild(rhStatsBoton("Registrar", "btn-secondary", function () { rhMarcajeAbrirFecha(it.iso); }));
@@ -496,7 +504,8 @@ function rhStatsRenderBalance(p) {
     sub.textContent = "Del " + rhFormatDateShort(b.desde) + " al " + rhFormatDateShort(b.hasta) +
       (rhCompareISO(b.hasta, p.end) < 0 ? " (hasta hoy)" : "") + ": trabajaste " + rhMinutesToHM(b.trabajadoMin) +
       " de " + rhMinutesToHM(b.esperadoMin) + " esperadas" +
-      (b.libresMin > 0 ? " y ocupaste " + rhMinutesToHM(b.libresMin) + " en días libres." : ".");
+      (b.libresMin > 0 ? "; ocupaste " + rhMinutesToHM(b.libresMin) + " en días libres" : "") +
+      (b.enfermoMin > 0 ? "; te descontaron " + rhMinutesToHM(b.enfermoMin) + " por enfermedad" : "") + ".";
   }
 
   var acum = rhCalcularBalance();
@@ -506,7 +515,8 @@ function rhStatsRenderBalance(p) {
   tagA.textContent = rhBalanceTagLabel(acum.balanceMin, false);
   rhEl("stats-balance-acum-sub").textContent = "Desde el " + rhFormatDateDisplay(acum.desde) + " hasta hoy: " +
     rhMinutesToHM(acum.trabajadoMin) + " de " + rhMinutesToHM(acum.esperadoMin) + " esperadas" +
-    (acum.libresMin > 0 ? ", menos " + rhMinutesToHM(acum.libresMin) + " de días libres" : "") + ". Es la suma de todos los meses.";
+    (acum.libresMin > 0 ? ", menos " + rhMinutesToHM(acum.libresMin) + " de días libres" : "") +
+    (acum.enfermoMin > 0 ? " y " + rhMinutesToHM(acum.enfermoMin) + " de enfermedad descontada" : "") + ". Es la suma de todos los meses.";
 
   rhEl("stats-balance-explica").textContent = "Horas trabajadas menos las que pedía tu contrato y las horas libres ocupadas, contando solo hasta hoy " +
     "(lo que todavía no ocurre no se cuenta como deuda). Trabajas a honorario: es una referencia personal; para cobrar horas usa la pestaña Arreglo de horas.";
@@ -669,6 +679,7 @@ var RH_LEYENDA_ESTADOS = [
   { clave: "no_laboral", label: "Fin de semana" },
   { clave: "licencia", label: "Licencia" },
   { clave: "dia_libre", label: "Día libre" },
+  { clave: "enfermo", label: "Enfermo" },
   { clave: "sin_registro", label: "Sin registro" },
   { clave: "sin_contrato", label: "Aún no contratado" }
 ];
@@ -730,6 +741,7 @@ function rhStatsVistaCalendario(body, p) {
       else if (e.clave === "no_convocado") info.textContent = "N/C";
       else if (e.clave === "licencia") info.textContent = "Lic.";
       else if (e.clave === "dia_libre") info.textContent = "Libre";
+      else if (e.clave === "enfermo") info.textContent = "Enf.";
       else if (e.clave === "sin_registro") info.textContent = "?";
       celda.appendChild(info);
       if (e.conflicto) {
@@ -789,6 +801,7 @@ function rhStatsRenderDetalleDia(cont, iso) {
   var lineas = [];
   if (e.minutos > 0) lineas.push(rhMinutesToHM(e.minutos) + " · " + rhFormatJornadasRegistro(e.registro));
   else if (e.libre) lineas.push("🌴 " + rhDiaLibreTexto(e.libre) + ": pagado con horas a favor" + (e.libre.motivo ? " (" + e.libre.motivo + ")" : "") + ".");
+  else if (e.enfermo) lineas.push("🤒 " + rhEnfermoTexto(e.enfermo) + (e.enfermo.motivo ? " · " + e.enfermo.motivo : "") + ".");
   if (e.licencia) {
     lineas.push(rhTipoLicenciaLabel(e.licencia.tipo) + (e.licencia.detalle ? ": " + e.licencia.detalle : "") +
       (e.licencia.fechaInicio !== e.licencia.fechaFin

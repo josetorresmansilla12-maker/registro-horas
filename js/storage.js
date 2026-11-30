@@ -312,6 +312,9 @@ function rhBalanceStartDate() {
 //  - Toda hora trabajada suma, sin importar el día.
 //  - Un día libre (pagado con horas a favor) no se espera, y en cambio se
 //    descuentan del saldo las horas libres ocupadas ese día.
+//  - Un día de enfermedad tampoco se espera; sus horas se descuentan del
+//    saldo solo si la jefatura te las descuenta (si no, o si está por
+//    confirmar, no se descuenta nada).
 // La meta de un mes es la suma de lo esperado en sus días: un mes con 22 días
 // hábiles pide 88 h y uno con 21 pide 84 h (antes era un 86,67 h fijo).
 
@@ -389,7 +392,11 @@ function rhBalancePeriodo(start, end, config) {
   var inicio = rhBalanceStartDate();
   var desde = rhCompareISO(start, inicio) < 0 ? inicio : start;
   var hasta = rhCompareISO(end, today) < 0 ? end : today;
-  var res = { esperadoMin: 0, trabajadoMin: 0, libresMin: 0, diasLibres: 0, balanceMin: 0, desde: desde, hasta: hasta };
+  var res = {
+    esperadoMin: 0, trabajadoMin: 0, libresMin: 0, diasLibres: 0,
+    enfermoMin: 0, diasEnfermo: 0, pendienteMin: 0, diasPendientes: 0, sinDescuentoDias: 0,
+    balanceMin: 0, desde: desde, hasta: hasta
+  };
   if (rhCompareISO(desde, hasta) > 0) return res;
 
   rhDaysBetweenInclusive(desde, hasta).forEach(function (iso) {
@@ -401,10 +408,21 @@ function rhBalancePeriodo(start, end, config) {
       res.libresMin += libre;
       res.diasLibres++;
     }
+    var enf = rhEnfermo(registro);
+    if (enf && enf.cobro === "descuenta") {
+      res.enfermoMin += Number(enf.minutos) || 0;
+      res.diasEnfermo++;
+    } else if (enf && enf.cobro === "pendiente") {
+      res.pendienteMin += Number(enf.minutos) || 0;
+      res.diasPendientes++;
+    } else if (enf) {
+      res.sinDescuentoDias++;
+    }
     if (iso === today && trabajado === 0) return;
     res.esperadoMin += rhMinutosEsperadosDia(iso, config);
   });
-  res.balanceMin = res.trabajadoMin - res.esperadoMin - res.libresMin;
+  res.descuentosMin = res.libresMin + res.enfermoMin;
+  res.balanceMin = res.trabajadoMin - res.esperadoMin - res.descuentosMin;
   return res;
 }
 
@@ -472,6 +490,7 @@ function rhEstadoDia(iso, config, today) {
   };
 
   e.libre = rhDiaLibre(registro);
+  e.enfermo = rhEnfermo(registro);
 
   if (registro && registro.estado === RH_ESTADO_NO_CONTRATADO) {
     e.clave = "sin_contrato"; e.label = "Aún no contratado";
@@ -479,6 +498,8 @@ function rhEstadoDia(iso, config, today) {
     // Cualquier día trabajado cuenta como cumplido, sin importar las horas.
     e.clave = "cumplido"; e.label = "Cumplido";
     e.conflicto = !!(laboral && licencia && !esFeriado && rhLicenciaAjustaMeta(licencia));
+  } else if (e.enfermo) {
+    e.clave = "enfermo"; e.label = "Enfermo";
   } else if (e.libre) {
     e.clave = "dia_libre"; e.label = rhDiaLibreNombre(e.libre);
   } else if (esFeriado) {
@@ -510,6 +531,7 @@ function rhClaseFilaDia(estado) {
   else if (estado.clave === "no_convocado") clases.push("fila-no-convocado");
   else if (estado.clave === "licencia") clases.push("fila-licencia");
   else if (estado.clave === "dia_libre") clases.push("fila-dia-libre");
+  else if (estado.clave === "enfermo") clases.push("fila-enfermo");
   return clases.join(" ");
 }
 
@@ -530,6 +552,10 @@ function rhSaldoParaLibres() {
   var hoy = rhTodayISO();
   var agendados = rhDiasLibresLista().filter(function (r) { return rhCompareISO(r.fecha, hoy) > 0; });
   var agendadoMin = agendados.reduce(function (s, r) { return s + rhDiaLibreMinutos(r); }, 0);
+  // Días de enfermedad futuros que ya sabes que te descuentan.
+  rhCachedList(RH_REGISTROS_KEY).list.forEach(function (r) {
+    if (rhCompareISO(r.fecha, hoy) > 0) agendadoMin += rhEnfermoDescuentoMin(r);
+  });
   return {
     saldoMin: b.balanceMin,
     agendados: agendados,
@@ -547,19 +573,63 @@ function rhGuardarDiasLibres(cambios) {
     var idx = list.findIndex(function (r) { return r && r.fecha === c.fecha; });
     var r = idx === -1 ? null : list[idx];
     if (c.diaLibre) {
-      if (r) list[idx] = Object.assign({}, r, { diaLibre: c.diaLibre });
-      else list.push({ id: rhUid(), fecha: c.fecha, bloques: [], nota: "", diaLibre: c.diaLibre });
+      if (r) {
+        list[idx] = Object.assign({}, r, { diaLibre: c.diaLibre });
+        delete list[idx].enfermo;
+      } else {
+        list.push({ id: rhUid(), fecha: c.fecha, bloques: [], nota: "", diaLibre: c.diaLibre });
+      }
       return;
     }
     if (!r) return;
     var sin = Object.assign({}, r);
     delete sin.diaLibre;
-    var vacio = rhRegistroBloques(sin).length === 0 && !(sin.nota || "").trim() &&
-      rhRegistroActividades(sin).length === 0 && !sin.estado;
-    list[idx] = vacio ? null : sin;
+    list[idx] = rhRegistroVacio(sin) ? null : sin;
   });
   list = list.filter(Boolean).sort(function (a, b) { return rhCompareISO(a.fecha, b.fecha); });
   return rhSaveRegistros(list);
+}
+
+// Un registro sin horarios, nota, actividades, estado, día libre ni enfermedad
+// ya no aporta nada y se puede eliminar.
+function rhRegistroVacio(r) {
+  return rhRegistroBloques(r).length === 0 && !(r.nota || "").trim() && rhRegistroActividades(r).length === 0 &&
+    !r.estado && !rhDiaLibre(r) && !rhEnfermo(r);
+}
+
+// Marca o quita días de enfermedad en varios días de una vez (una sola
+// escritura). `cambios`: [{ fecha, enfermo }] con enfermo = { cobro, jornada,
+// minutos, motivo } o null para quitarlo. Un día de enfermedad no puede ser
+// a la vez día libre: si lo era, se reemplaza.
+function rhGuardarEnfermos(cambios) {
+  var list = rhLoadRegistros();
+  cambios.forEach(function (c) {
+    var idx = list.findIndex(function (r) { return r && r.fecha === c.fecha; });
+    var r = idx === -1 ? null : list[idx];
+    if (c.enfermo) {
+      if (r) {
+        var nuevo = Object.assign({}, r, { enfermo: c.enfermo });
+        delete nuevo.diaLibre;
+        list[idx] = nuevo;
+      } else {
+        list.push({ id: rhUid(), fecha: c.fecha, bloques: [], nota: "", enfermo: c.enfermo });
+      }
+      return;
+    }
+    if (!r) return;
+    var sin = Object.assign({}, r);
+    delete sin.enfermo;
+    list[idx] = rhRegistroVacio(sin) ? null : sin;
+  });
+  list = list.filter(Boolean).sort(function (a, b) { return rhCompareISO(a.fecha, b.fecha); });
+  return rhSaveRegistros(list);
+}
+
+// Días de enfermedad (todos o los de un rango), de más antiguo a más nuevo.
+function rhDiasEnfermoLista(start, end) {
+  return rhCachedList(RH_REGISTROS_KEY).list.filter(function (r) {
+    return rhEnfermo(r) && (!start || rhIsDateInRange(r.fecha, start, end));
+  }).sort(function (a, b) { return rhCompareISO(a.fecha, b.fecha); });
 }
 
 // Días de un rango que conviene revisar:
@@ -582,6 +652,8 @@ function rhDiasPorRevisar(start, end) {
       items.push({ tipo: "conflicto", iso: iso, minutos: e.minutos, licencia: e.licencia });
     } else if (e.clave === "sin_registro" && !e.registro) {
       items.push({ tipo: "sin_registro", iso: iso });
+    } else if (e.enfermo && e.enfermo.cobro === "pendiente") {
+      items.push({ tipo: "enfermo_pendiente", iso: iso, enfermo: e.enfermo });
     }
   });
   return items;

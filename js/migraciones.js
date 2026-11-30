@@ -75,6 +75,14 @@ function rhCompletarEtiquetas(start, end) {
 
 var RH_MIGRACIONES = [
   {
+    id: "enfermo-desde-libres-2026-11",
+    aplicar: function () {
+      var n = rhConvertirLibresEnfermedad();
+      return n ? rhPlural(n, "día libre marcado", "días libres marcados") + " por enfermedad ahora " +
+        (n > 1 ? "aparecen" : "aparece") + " como 🤒 Enfermo (descontado)." : "";
+    }
+  },
+  {
     // Horario normal: 09:00–13:00 y 14:30–17:30 (7 h), y se propone la tarde
     // al registrar un día.
     id: "horario-2026-10",
@@ -108,6 +116,24 @@ var RH_MIGRACIONES = [
     }
   }
 ];
+
+// Días libres que se marcaron por enfermedad (antes de existir el botón
+// "Enfermo") pasan a ser días de enfermedad descontados: el saldo no cambia.
+function rhConvertirLibresEnfermedad() {
+  var n = 0;
+  var list = rhLoadRegistros().map(function (r) {
+    var dl = rhDiaLibre(r);
+    if (!dl || rhEnfermo(r) || !/enferm/i.test(dl.motivo || "")) return r;
+    n++;
+    var nuevo = Object.assign({}, r, {
+      enfermo: { cobro: "descuenta", jornada: dl.jornada, minutos: Number(dl.minutos), motivo: dl.motivo }
+    });
+    delete nuevo.diaLibre;
+    return nuevo;
+  });
+  if (n) rhSaveRegistros(list);
+  return n;
+}
 
 var rhMigrando = false;
 

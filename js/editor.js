@@ -142,6 +142,9 @@ function rhAbrirEditorDia(fecha, opciones) {
   if (opciones.actividad) actividades = rhUnirActividades(actividades, [opciones.actividad]);
   rhEditor.actividades = rhCrearSelectorActividades(rhEl("editor-actividades"), actividades, null);
   rhEditorRenderLibre(rhEditor.libreOriginal);
+  var enf = rhEnfermo(registro);
+  rhEl("editor-enfermo").classList.toggle("hidden", !enf);
+  if (enf) rhEl("editor-enfermo-texto").textContent = "🤒 " + rhEnfermoTexto(enf) + (enf.motivo ? " · " + enf.motivo : "");
   rhEditorRenderJornadas();
   editorModal.classList.remove("hidden");
 }
@@ -198,8 +201,12 @@ rhEl("editor-guardar").addEventListener("click", function () {
     }
   } else {
     var registro = rhRegistroActualizado(existente, { fecha: fecha, bloques: bloques, nota: nota, actividades: actividades });
-    if (libre) registro.diaLibre = libre;
-    else delete registro.diaLibre;
+    if (libre) {
+      registro.diaLibre = libre;
+      delete registro.enfermo; // un día libre reemplaza la marca de enfermo
+    } else {
+      delete registro.diaLibre;
+    }
     // Un día "aún no contratado" conserva su estado mientras no tenga horas.
     if (bloques.length > 0 || !existente || !existente.estado) delete registro.estado;
     rhUpsertRegistro(registro);
@@ -207,4 +214,10 @@ rhEl("editor-guardar").addEventListener("click", function () {
   rhCerrarEditorDia();
   rhShowAlert("Se guardaron los cambios del " + rhFormatDateDisplay(fecha) + ".", "success");
   rhRefrescarVistas();
+});
+
+rhEl("editor-enfermo-cambiar").addEventListener("click", function () {
+  var fecha = rhEditor.fecha;
+  rhCerrarEditorDia();
+  if (fecha) rhAbrirEnfermo(fecha);
 });

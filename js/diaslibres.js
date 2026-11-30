@@ -38,11 +38,14 @@ function rhDiasParaLibre(desde, hasta) {
   rhDaysBetweenInclusive(desde, hasta).slice(0, RH_LIBRE_MAX_DIAS).forEach(function (iso) {
     if (!rhEsDiaLaboral(iso, config)) return;
     var lic = rhLicenciaForDate(iso);
-    var estado = rhRegistroEstadoLabel(rhGetRegistroByFecha(iso));
+    var reg = rhGetRegistroByFecha(iso);
+    var estado = rhRegistroEstadoLabel(reg);
     if (lic && rhLicenciaAjustaMeta(lic)) {
       res.omitidos.push(rhFechaCorta(iso) + " (" + rhTipoLicenciaLabel(lic.tipo).toLowerCase() + ")");
     } else if (estado) {
       res.omitidos.push(rhFechaCorta(iso) + " (" + estado.toLowerCase() + ")");
+    } else if (rhEnfermo(reg)) {
+      res.omitidos.push(rhFechaCorta(iso) + " (enfermo)");
     } else {
       res.dias.push(iso);
     }

@@ -174,11 +174,44 @@ function rhDiaLibreTexto(dl) {
   return rhDiaLibreNombre(dl) + " (" + rhMinutesToHM(dl.minutos) + ")";
 }
 
+// Día (o parte del día) de enfermedad: { cobro, jornada, minutos, motivo }, o
+// null. `cobro` dice si te descuentan esas horas de tus horas a favor
+// ("descuenta"), si no ("no_descuenta") o si aún no se sabe ("pendiente").
+// `minutos` son las horas que se descuentan (o se descontarían).
+function rhEnfermo(registro) {
+  var e = registro && registro.enfermo;
+  return e && e.cobro ? e : null;
+}
+
+// Minutos que hoy se descuentan del saldo por enfermedad (solo si te los
+// descuentan; si no o si está por confirmar, 0).
+function rhEnfermoDescuentoMin(registro) {
+  var e = rhEnfermo(registro);
+  return e && e.cobro === "descuenta" ? Number(e.minutos) || 0 : 0;
+}
+
+function rhCobroEnfermoInfo(cobro) {
+  return RH_COBRO_ENFERMO.find(function (c) { return c.id === cobro; }) || RH_COBRO_ENFERMO[0];
+}
+
+// Parte del día de enfermedad, para tablas: "Día completo", "Mañana"…
+function rhEnfermoParteTexto(e) {
+  return { manana: "Mañana", tarde: "Tarde", completa: "Día completo", contrato: "Día (según contrato)" }[e.jornada] || "Algunas horas";
+}
+
+// "Enfermo (descontado: 7h 00m)", "Enfermo (no descontado)", "Enfermo (por confirmar)".
+function rhEnfermoTexto(e) {
+  var parte = e.jornada === "manana" ? "Enfermo en la mañana" : e.jornada === "tarde" ? "Enfermo en la tarde" : "Enfermo";
+  var cobro = rhCobroEnfermoInfo(e.cobro).corto;
+  return parte + " (" + cobro + (e.cobro === "descuenta" ? ": " + rhMinutesToHM(e.minutos) : "") + ")";
+}
+
 // Un día con estado especial no cuenta para la meta ni resta al balance. Un
-// día libre tampoco cuenta como día a trabajar: en su lugar se descuentan del
-// saldo las horas libres ocupadas (ver rhBalancePeriodo).
+// día libre o de enfermedad tampoco cuenta como día a trabajar: en su lugar se
+// descuentan del saldo las horas libres ocupadas o las de enfermedad que te
+// descuenten (ver rhBalancePeriodo).
 function rhRegistroExcluyeMeta(registro) {
-  return !!rhRegistroEstadoLabel(registro) || !!rhDiaLibre(registro);
+  return !!rhRegistroEstadoLabel(registro) || !!rhDiaLibre(registro) || !!rhEnfermo(registro);
 }
 
 // Lista de actividades sin vacíos ni repetidos, con los nombres antiguos
@@ -248,6 +281,8 @@ function rhFormatJornadasRegistro(registro) {
   }).map(rhFormatBloque);
   var dl = rhDiaLibre(registro);
   if (dl) partes.push(rhDiaLibreTexto(dl));
+  var enf = rhEnfermo(registro);
+  if (enf) partes.push(rhEnfermoTexto(enf));
   if (partes.length === 0) return "—";
   return partes.join(" · ");
 }

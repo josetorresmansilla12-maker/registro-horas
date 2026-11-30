@@ -190,12 +190,31 @@ function rhMarcajeSetJornadas(bloques) {
 // cambiarlas o quitarlas.
 function rhMarcajeMostrarLibre() {
   var fecha = marcajeFechaInput.value || rhTodayISO();
-  var dl = rhDiaLibre(rhGetRegistroByFecha(fecha));
+  var registro = rhGetRegistroByFecha(fecha);
+  var dl = rhDiaLibre(registro);
   rhEl("marcaje-libre-banner").classList.toggle("hidden", !dl);
-  if (!dl) return;
-  rhEl("marcaje-libre-banner-text").textContent = "🌴 " + rhDiaLibreTexto(dl) + ": este día se pagó con tus horas a favor" +
-    (dl.motivo ? " (" + dl.motivo + ")" : "") + ".";
+  if (dl) {
+    rhEl("marcaje-libre-banner-text").textContent = "🌴 " + rhDiaLibreTexto(dl) + ": este día se pagó con tus horas a favor" +
+      (dl.motivo ? " (" + dl.motivo + ")" : "") + ".";
+  }
+  // Día de enfermedad: si te descuentan o no esas horas.
+  var enf = rhEnfermo(registro);
+  rhEl("marcaje-enfermo-banner").classList.toggle("hidden", !enf);
+  if (enf) {
+    rhEl("marcaje-enfermo-banner-text").textContent = "🤒 " + rhEnfermoTexto(enf) +
+      (enf.cobro === "pendiente" ? ": falta confirmar si te descuentan estas horas" : "") + (enf.motivo ? " · " + enf.motivo : "") + ".";
+  }
 }
+
+rhEl("marcaje-enfermo-btn").addEventListener("click", function () {
+  rhAbrirEnfermo(marcajeFechaInput.value || rhTodayISO());
+});
+rhEl("marcaje-enfermo-cambiar").addEventListener("click", function () {
+  rhAbrirEnfermo(marcajeFechaInput.value || rhTodayISO());
+});
+rhEl("marcaje-enfermo-quitar").addEventListener("click", function () {
+  rhQuitarEnfermo(marcajeFechaInput.value || rhTodayISO());
+});
 
 rhEl("marcaje-ocupar-libre-btn").addEventListener("click", function () {
   rhAbrirOcuparLibre(marcajeFechaInput.value || rhTodayISO());
@@ -753,16 +772,17 @@ function rhMarcajeBuildRegistroRow(r) {
 
   var minutos = rhRegistroMinutes(r);
   var libre = rhDiaLibre(r);
+  var enfermo = rhEnfermo(r);
   var tdJornadas = document.createElement("td");
-  tdJornadas.className = "jornadas-cell" + (libre && minutos === 0 ? " celda-estado" : "");
-  tdJornadas.textContent = (libre ? "🌴 " : "") + rhFormatJornadasRegistro(r);
+  tdJornadas.className = "jornadas-cell" + ((libre || enfermo) && minutos === 0 ? " celda-estado" : "");
+  tdJornadas.textContent = (enfermo ? "🤒 " : libre ? "🌴 " : "") + rhFormatJornadasRegistro(r);
   tr.appendChild(tdJornadas);
 
   var tdTotal = document.createElement("td");
-  tdTotal.textContent = libre && minutos === 0 ? "—" : rhMinutesToHM(minutos);
+  tdTotal.textContent = (libre || enfermo) && minutos === 0 ? "—" : rhMinutesToHM(minutos);
   tr.appendChild(tdTotal);
 
-  tr.appendChild(rhMarcajeCeldaNota(rhRegistroActividades(r), r.nota || (libre && libre.motivo) || ""));
+  tr.appendChild(rhMarcajeCeldaNota(rhRegistroActividades(r), r.nota || (enfermo && enfermo.motivo) || (libre && libre.motivo) || ""));
 
   var tdActions = document.createElement("td");
   tdActions.className = "col-actions";
@@ -884,8 +904,14 @@ function rhMarcajeBuildSinRegistroRow(fecha) {
   libre.className = "btn btn-small btn-libre";
   libre.textContent = "🌴 Día libre";
   libre.addEventListener("click", function () { rhAbrirOcuparLibre(fecha); });
+  var enfermo = document.createElement("button");
+  enfermo.type = "button";
+  enfermo.className = "btn btn-small btn-enfermo";
+  enfermo.textContent = "🤒 Enfermo";
+  enfermo.addEventListener("click", function () { rhAbrirEnfermo(fecha); });
   acciones.appendChild(registrar);
   acciones.appendChild(libre);
+  acciones.appendChild(enfermo);
   tdActions.appendChild(acciones);
   tr.appendChild(tdActions);
   return tr;

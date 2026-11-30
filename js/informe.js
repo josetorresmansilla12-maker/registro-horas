@@ -431,7 +431,11 @@ function rhInformeRenderDeben(inicio, fin) {
   }
   cifra("Horas trabajadas", rhMinutesToHM(b.trabajadoMin));
   cifra("Horas según contrato", rhMinutesToHM(b.esperadoMin));
-  cifra("Horas libres ocupadas", rhMinutesToHM(b.libresMin) + (b.diasLibres ? " (" + rhPlural(b.diasLibres, "día", "días") + ")" : ""));
+  if (b.libresMin > 0 || !(b.enfermoMin > 0)) {
+    cifra("Horas libres ocupadas", rhMinutesToHM(b.libresMin) + (b.diasLibres ? " (" + rhPlural(b.diasLibres, "día", "días") + ")" : ""));
+  }
+  if (b.enfermoMin > 0) cifra("Enfermedad descontada", rhMinutesToHM(b.enfermoMin) + " (" + rhPlural(b.diasEnfermo, "día", "días") + ")");
+  if (b.diasPendientes > 0) cifra("Enfermedad por confirmar", rhPlural(b.diasPendientes, "día", "días") + " (" + rhMinutesToHM(b.pendienteMin) + ")");
   cifra(favor ? "Saldo a mi favor" : contra ? "Saldo en contra" : "Saldo", favor || contra ? rhMinutesToHM(abs) : "Al día",
     favor ? "favor" : contra ? "contra" : "");
   rhEl("informe-deben-equiv").textContent = favor || contra
@@ -445,13 +449,13 @@ function rhInformeRenderDeben(inicio, fin) {
   rhMesesEnRango(inicio, fin).forEach(function (mes) {
     var r = rhMonthRange(mes);
     var bm = rhBalancePeriodo(rhCompareISO(r.start, inicio) < 0 ? inicio : r.start, rhCompareISO(r.end, fin) > 0 ? fin : r.end);
-    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.libresMin === 0) return;
+    if (bm.trabajadoMin === 0 && bm.esperadoMin === 0 && bm.descuentosMin === 0) return;
     var tr = document.createElement("tr");
     tr.className = "fila-" + rhBalanceTagClass(bm.balanceMin);
     rhInformeCelda(tr, rhNombreMes(mes, true));
     rhInformeCelda(tr, rhMinutosCorto(bm.trabajadoMin));
     rhInformeCelda(tr, rhMinutosCorto(bm.esperadoMin));
-    rhInformeCelda(tr, bm.libresMin > 0 ? "−" + rhMinutosCorto(bm.libresMin) : "—");
+    rhInformeCelda(tr, bm.descuentosMin > 0 ? "−" + rhMinutosCorto(bm.descuentosMin) : "—");
     rhInformeCelda(tr, (bm.balanceMin > 0 ? "+" : bm.balanceMin < 0 ? "−" : "") + rhMinutosCorto(Math.abs(bm.balanceMin)), "celda-saldo");
     tbodyMeses.appendChild(tr);
   });
@@ -472,6 +476,22 @@ function rhInformeRenderDeben(inicio, fin) {
     tbodyLibres.appendChild(tr);
   });
 
+  // Días de enfermedad del período (hasta hoy) y si se descuentan.
+  var enfermos = rhDiasEnfermoLista(inicio, fin).filter(function (r) { return rhCompareISO(r.fecha, hoy) <= 0; });
+  rhEl("informe-deben-enfermo-section").classList.toggle("hidden", enfermos.length === 0);
+  var tbodyEnf = rhEl("informe-deben-enfermo-body");
+  rhClear(tbodyEnf);
+  enfermos.forEach(function (r) {
+    var e = rhEnfermo(r);
+    var tr = document.createElement("tr");
+    tr.className = "fila-enfermo";
+    rhInformeCelda(tr, rhDayOfWeekLabel(r.fecha, true) + " " + rhFormatDateDisplay(r.fecha).slice(0, 5), "celda-fecha");
+    rhInformeCelda(tr, rhEnfermoParteTexto(e));
+    rhInformeCelda(tr, rhMinutesToHM(e.minutos));
+    rhInformeCelda(tr, e.cobro === "descuenta" ? "Sí" : e.cobro === "no_descuenta" ? "No" : "Por confirmar");
+    tbodyEnf.appendChild(tr);
+  });
+
   // Día por día (respaldo), hasta hoy.
   var tbodyDias = rhEl("informe-deben-dias-body");
   rhClear(tbodyDias);
@@ -483,9 +503,9 @@ function rhInformeRenderDeben(inicio, fin) {
     rhDaysBetweenInclusive(b.desde, b.hasta).forEach(function (iso) {
       var registro = rhGetRegistroByFecha(iso);
       var t = rhRegistroMinutes(registro);
-      var l = rhDiaLibreMinutos(registro);
+      var l = rhDiaLibreMinutos(registro) + rhEnfermoDescuentoMin(registro);
       var e = iso === hoy && t === 0 ? 0 : rhMinutosEsperadosDia(iso, config);
-      if (t === 0 && e === 0 && l === 0) return;
+      if (t === 0 && e === 0 && l === 0 && !rhEnfermo(registro)) return;
       if (variosMeses && iso.slice(0, 7) !== mesActual) {
         mesActual = iso.slice(0, 7);
         tbodyDias.appendChild(rhInformeFilaMes(iso, 5, variosAnios));

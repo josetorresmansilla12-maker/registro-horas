@@ -19,6 +19,10 @@
   --color-libre: #1d6a80;
   --color-libre-bg: #e2f1f6;
   --color-libre-borde: #b6dbe6;
+  /* Días de enfermedad. */
+  --color-enfermo: #a0466c;
+  --color-enfermo-bg: #fbeaf1;
+  --color-enfermo-borde: #efc3d6;
   --radius: 10px;
   --shadow: 0 2px 8px rgba(45, 25, 65, 0.08);
 }
@@ -1383,6 +1387,15 @@ body.rueda-abierta {
 .status-pill.est-fuera,
 .status-pill.est-sin_contrato { background: var(--color-tint); color: var(--color-text-muted); }
 .status-pill.est-dia_libre { background: var(--color-libre-bg); color: var(--color-libre); }
+.status-pill.est-enfermo { background: var(--color-enfermo-bg); color: var(--color-enfermo); }
+
+.data-table tbody tr.fila-enfermo {
+  background: var(--color-enfermo-bg);
+}
+
+.data-table tbody tr.fila-enfermo td {
+  color: var(--color-enfermo);
+}
 
 /* Días libres (pagados con horas a favor) y días de descanso. */
 .data-table tbody tr.fila-dia-libre {
@@ -1799,6 +1812,8 @@ body.rueda-abierta {
 .cal-dia.est-futuro { color: var(--color-text-muted); }
 .cal-dia.est-dia_libre { background: var(--color-libre-bg); border-color: var(--color-libre-borde); }
 .cal-dia.est-dia_libre .cal-info { color: var(--color-libre); }
+.cal-dia.est-enfermo { background: var(--color-enfermo-bg); border-color: var(--color-enfermo-borde); }
+.cal-dia.est-enfermo .cal-info { color: var(--color-enfermo); }
 
 .cal-dia.es-hoy {
   box-shadow: inset 0 0 0 2px var(--color-primary);
@@ -1887,6 +1902,7 @@ body.rueda-abierta {
 .cal-muestra.est-sin_registro { border-style: dashed; border-color: #e0b45a; }
 .cal-muestra.est-sin_contrato { background: var(--color-tint); }
 .cal-muestra.est-dia_libre { background: var(--color-libre-bg); border-color: var(--color-libre-borde); }
+.cal-muestra.est-enfermo { background: var(--color-enfermo-bg); border-color: var(--color-enfermo-borde); }
 
 /* ---------- Semanas ---------- */
 
@@ -2101,6 +2117,7 @@ body.rueda-abierta {
   #marcaje-table tbody tr.fila-descanso td:nth-child(3) { text-align: right; }
   #marcaje-table tbody tr.fila-descanso td:nth-child(n+4) { display: none; }
   #marcaje-table tbody tr.fila-dia-libre { border-color: var(--color-libre-borde); }
+  #marcaje-table tbody tr.fila-enfermo { border-color: var(--color-enfermo-borde); }
   #marcaje-table tbody tr.fila-sin-registro {
     border: 1.5px dashed #e0b45a;
     background: #fffaf0;
@@ -3294,4 +3311,89 @@ body.rueda-abierta {
 @keyframes privado-guardado {
   from { background: var(--color-success-bg); border-color: #b9e0cf; }
   to { background: transparent; }
+}
+
+/* ---------- Días de enfermedad ---------- */
+
+.btn-enfermo {
+  background: var(--color-enfermo-bg);
+  color: var(--color-enfermo);
+}
+
+.banner-enfermo {
+  background: var(--color-enfermo-bg);
+  color: var(--color-enfermo);
+  border: 1px solid var(--color-enfermo-borde);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  font-weight: 600;
+}
+
+.banner-enfermo .btn-link {
+  color: var(--color-enfermo);
+  font-size: 0.85rem;
+}
+
+.enfermo-cobro {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+#enfermo-modal .libre-opcion.activa {
+  border-color: var(--color-enfermo);
+  background: var(--color-enfermo-bg);
+  box-shadow: 0 0 0 2px rgba(160, 70, 108, 0.15);
+}
+
+#enfermo-modal .libre-opcion.activa strong {
+  color: var(--color-enfermo);
+}
+
+.enfermo-resumen-lista {
+  margin: 0 0 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--color-enfermo);
+}
+
+.enfermo-lista li {
+  border-color: var(--color-enfermo-borde);
+  background: var(--color-enfermo-bg);
+}
+
+.enfermo-lista li.libres-vacio {
+  border: 1px dashed var(--color-border);
+  background: none;
+}
+
+.enfermo-lista .libres-info {
+  color: var(--color-enfermo);
+}
+
+.enfermo-lista li.enfermo-pendiente {
+  border-style: dashed;
+}
+
+.enfermo-select {
+  padding: 6px 8px;
+  border: 1px solid var(--color-enfermo-borde);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.82rem;
+  background: #fff;
+  color: var(--color-text);
+}
+
+.arreglo-cuenta-nota {
+  font-size: 0.8rem;
+  color: var(--color-enfermo);
+  margin-top: 4px;
+}
+
+.arreglo-cuenta-nota strong {
+  color: var(--color-enfermo);
 }

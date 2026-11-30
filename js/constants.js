@@ -119,6 +119,14 @@ var RH_JORNADAS_LIBRE = [
   { id: "otra", label: "Horas libres" }
 ];
 
+// Días de enfermedad: si la jefatura descuenta esas horas de las horas a
+// favor, si no las descuenta, o si todavía no se sabe (queda por confirmar).
+var RH_COBRO_ENFERMO = [
+  { id: "pendiente", label: "Aún no sé", corto: "por confirmar" },
+  { id: "descuenta", label: "Sí, me las descuentan", corto: "descontado" },
+  { id: "no_descuenta", label: "No, no me las descuentan", corto: "no descontado" }
+];
+
 var RH_TIPOS_LICENCIA = [
   { id: "medica", label: "Licencia médica" },
   { id: "permiso", label: "Permiso especial" },

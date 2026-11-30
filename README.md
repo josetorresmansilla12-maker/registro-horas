@@ -17,6 +17,11 @@ como PWA). Opcionalmente se sincroniza entre dispositivos con Firebase (ver abaj
   registrarlos o marcarlos como día libre. Si guardas una jornada en una fecha que ya tenía registro, se **suma** a lo
   existente (con aviso) en vez de reemplazarlo. Al editar un día y cambiarle la fecha, la jornada
   completa (horas, nota y actividades) se mueve a la nueva fecha.
+- **Enfermo** (botón 🤒 en Marcaje): marca un día o un rango como día de enfermedad (día completo,
+  mañana, tarde, un día de contrato u otra cantidad de horas). Ese día no cuenta como día a trabajar
+  y se anota si la jefatura te descuenta esas horas: **sí** (se restan del saldo), **no** (queda
+  justificado) o **aún no sé** (queda por confirmar en "Por revisar" y en Arreglo de horas, donde
+  se cambia con un toque).
 - **Ocupar horas libres** (botón 🌴 en Marcaje y en Arreglo de horas): para los días que no
   trabajas y pagas con las horas que te deben (por ejemplo, si te enfermas y te piden no presentar
   licencia). Eliges la mañana, la tarde, el día completo u otra cantidad de horas, para un día o un
