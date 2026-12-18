@@ -132,10 +132,15 @@ function rhDeleteLicencia(id) {
   rhSaveLicencias(list.filter(function (l) { return l.id !== id; }));
 }
 
+// Si dos períodos se cruzan (ej. un feriado dentro de una semana de
+// vacaciones), manda el más corto: es el que describe mejor ese día.
 function rhLicenciaForDate(iso) {
-  return rhCachedList(RH_LICENCIAS_KEY).list.find(function (l) {
+  var encontradas = rhCachedList(RH_LICENCIAS_KEY).list.filter(function (l) {
     return rhIsDateInRange(iso, l.fechaInicio, l.fechaFin);
-  }) || null;
+  });
+  if (encontradas.length < 2) return encontradas[0] || null;
+  function largo(l) { return rhParseISO(l.fechaFin) - rhParseISO(l.fechaInicio); }
+  return encontradas.reduce(function (a, b) { return largo(b) < largo(a) ? b : a; });
 }
 
 function rhTipoLicenciaLabel(tipo) {

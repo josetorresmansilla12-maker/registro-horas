@@ -130,6 +130,7 @@ var RH_COBRO_ENFERMO = [
 var RH_TIPOS_LICENCIA = [
   { id: "medica", label: "Licencia médica" },
   { id: "permiso", label: "Permiso especial" },
+  { id: "vacaciones", label: "Vacaciones" },
   { id: "feriado", label: "Feriado" },
   { id: "no_convocado", label: "No convocado" },
   { id: "otro", label: "Otro" }

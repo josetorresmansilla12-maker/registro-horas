@@ -216,6 +216,11 @@ rhEl("marcaje-enfermo-quitar").addEventListener("click", function () {
   rhQuitarEnfermo(marcajeFechaInput.value || rhTodayISO());
 });
 
+// Extra para marcar un período completo (ej. una semana libre) de una vez.
+rhEl("marcaje-rango-btn").addEventListener("click", function () {
+  rhAbrirRango(marcajeFechaInput.value || rhTodayISO());
+});
+
 rhEl("marcaje-ocupar-libre-btn").addEventListener("click", function () {
   rhAbrirOcuparLibre(marcajeFechaInput.value || rhTodayISO());
 });

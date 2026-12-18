@@ -64,6 +64,7 @@
           <div class="field">
             <label for="marcaje-fecha">Fecha</label>
             <input type="date" id="marcaje-fecha" />
+            <button type="button" class="btn-link marcaje-rango-link" id="marcaje-rango-btn">📆 Marcar varios días a la vez</button>
           </div>
 
           <div class="field hidden" id="marcaje-licencia-banner">
@@ -960,6 +961,42 @@
     </div>
   </div>
 
+  <!-- ===================== MODAL: MARCAR VARIOS DÍAS ===================== -->
+  <div class="modal-overlay hidden" id="rango-modal">
+    <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="rango-titulo">
+      <h2 id="rango-titulo">📆 Marcar varios días</h2>
+      <p class="label-hint">Para marcar de una vez un período (por ejemplo, una semana libre) en vez de hacerlo día por día. Los sábados y domingos se saltan solos.</p>
+      <div class="field-row">
+        <div class="field">
+          <label for="rango-desde">Desde</label>
+          <input type="date" id="rango-desde" />
+        </div>
+        <div class="field">
+          <label for="rango-hasta">Hasta</label>
+          <input type="date" id="rango-hasta" />
+        </div>
+      </div>
+      <div class="rango-atajos">
+        <button type="button" class="chip" data-semana="0">Esta semana</button>
+        <button type="button" class="chip" data-semana="1">Próxima semana</button>
+        <span class="rango-cuenta" id="rango-cuenta"></span>
+      </div>
+      <div class="field">
+        <span class="field-label">¿Cómo quieres marcarlos?</span>
+        <div class="libre-opciones rango-opciones" id="rango-opciones" role="radiogroup" aria-label="Cómo marcar los días"></div>
+      </div>
+      <div class="field hidden" id="rango-detalle-wrap">
+        <label for="rango-detalle">Detalle <span class="label-hint">(opcional)</span></label>
+        <input type="text" id="rango-detalle" maxlength="120" placeholder="Ej: vacaciones de invierno" />
+      </div>
+      <div class="libre-resumen" id="rango-resumen" aria-live="polite"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="rango-aplicar">Marcar</button>
+        <button type="button" class="btn btn-secondary" id="rango-cancelar">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== MODAL: HORAS DEL CONTRATO ===================== -->
   <div class="modal-overlay hidden" id="contrato-modal">
     <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="contrato-titulo">
@@ -1054,6 +1091,7 @@
   <script src="js/tabs.js"></script>
   <script src="js/diaslibres.js"></script>
   <script src="js/enfermo.js"></script>
+  <script src="js/rango.js"></script>
   <script src="js/contrato.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/marcaje.js"></script>

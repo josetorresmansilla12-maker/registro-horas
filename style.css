@@ -3397,3 +3397,46 @@ body.rueda-abierta {
 .arreglo-cuenta-nota strong {
   color: var(--color-enfermo);
 }
+
+/* ---------- Marcar varios días a la vez ---------- */
+
+.marcaje-rango-link {
+  align-self: flex-start;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.rango-atajos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.rango-atajos .chip::before {
+  content: none;
+}
+
+.rango-cuenta {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.rango-opcion strong {
+  font-size: 0.88rem;
+}
+
+.app-alert-accion {
+  margin-left: auto;
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}

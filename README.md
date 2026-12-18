@@ -22,6 +22,11 @@ como PWA). Opcionalmente se sincroniza entre dispositivos con Firebase (ver abaj
   y se anota si la jefatura te descuenta esas horas: **sí** (se restan del saldo), **no** (queda
   justificado) o **aún no sé** (queda por confirmar en "Por revisar" y en Arreglo de horas, donde
   se cambia con un toque).
+- **Marcar varios días a la vez** (enlace 📆 bajo la fecha en Marcaje): un extra para marcar un
+  período completo sin ir día por día (por ejemplo, una semana libre). Se elige desde/hasta (o "Esta
+  semana" / "Próxima semana") y cómo marcarlo: libre con horas a favor, enfermo, vacaciones, licencia
+  médica, permiso, feriado, no convocado, aún no contratado, horario normal trabajado o quitar marcas.
+  Los fines de semana se saltan solos y después de guardar aparece un botón "Deshacer".
 - **Ocupar horas libres** (botón 🌴 en Marcaje y en Arreglo de horas): para los días que no
   trabajas y pagas con las horas que te deben (por ejemplo, si te enfermas y te piden no presentar
   licencia). Eliges la mañana, la tarde, el día completo u otra cantidad de horas, para un día o un
